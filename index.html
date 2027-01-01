@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nearscape | VR 体験</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102729;color:white;font:15px Arial,"Yu Gothic UI",sans-serif;--accent:#a3ffdf;--pad:clamp(22px,4vw,80px)}
+canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}
+main{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#05161888,transparent 20%,transparent 60%,#03141bd9);user-select:none}
+header,footer,nav,button,.brand,.tools,#hint{display:flex;align-items:center;gap:12px}header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between}
+header{top:4vh}footer{bottom:6vh}.brand{font-size:24px;font-weight:700;letter-spacing:-1px;gap:10px}
+svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.brand svg{width:37px;height:37px;color:var(--accent);stroke-width:2.5}
+button,nav{pointer-events:auto;border:1px solid #ffffff42;background:#10262980;color:white;border-radius:44px;backdrop-filter:blur(16px)}
+button{cursor:pointer;justify-content:center;font:600 15px inherit;font-family:inherit;font-size:15px;font-weight:bold;transition:.2s}
+.tools button{width:46px;height:46px}button:hover,nav button:hover{background:#ffffff40}
+nav{position:absolute;left:50%;transform:translateX(-50%);padding:5px;gap:3px;white-space:nowrap}
+nav button{border:none;background:none;backdrop-filter:none;height:48px;padding:0 24px;gap:9px}
+nav button[aria-pressed=true]{background:white;color:#102522}
+#vr{background:var(--accent);color:#0b2927;border:0;padding:0 27px;height:58px;font-size:16px}#vr:hover{filter:brightness(1.12)}#vr svg{width:26px;height:26px}
+small{display:flex;align-items:center;gap:12px;color:var(--accent);font:bold 12px Arial;letter-spacing:2.8px}small:before{content:'';width:32px;height:2px;background:currentColor}
+h1{font-size:clamp(28px,3.1vw,58px);margin:9px 0 0;line-height:1.25;letter-spacing:.04em}
+#hint{position:absolute;bottom:calc(6vh + 94px);left:50%;transform:translateX(-50%);font-size:13px;text-shadow:0 1px 4px black;white-space:nowrap;transition:opacity .6s;gap:7px}
+dialog{color:white;background:#102528f5;border:1px solid #ffffff50;border-radius:24px;width:min(420px,90vw);padding:30px;line-height:1.8}dialog::backdrop{background:#03141380}dialog button{padding:10px 22px;margin-left:auto}h2{margin:0}
+@media(max-width:900px){nav{bottom:0}footer{padding-bottom:90px}#hint{bottom:calc(6vh + 170px)}#vr{padding:0 15px;height:48px;font-size:14px}.brand{font-size:20px}.tools button{width:40px;height:40px}}
+@media(max-height:500px){#hint{display:none}footer{padding:0}nav button{padding:0 11px;height:39px}h1{font-size:21px}}
+</style>
+<main>
+<header><div class="brand"><svg viewBox="0 0 36 36"><path d="M3 26 14 7l7 12 5-8 8 15H3Zm9 0 6-10m-1 10 4-7"/></svg>Nearscape</div>
+<div class="tools"><button id="sound" title="環境音" aria-label="環境音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="m16 10 5 5m0-5-5 5"/></svg></button>
+<button id="full" title="全画面" aria-label="全画面"><svg viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></svg></button></div></header>
+<div id="hint"><svg viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>ドラッグで見回す</div>
+<footer><div><small>01　/　FOREST</small><h1>木漏れ日の森</h1></div>
+<nav><button aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 2 3 11h3l-4 6h14l-4-6h3zM9 17v5m7-16 5 7h-2l3 5h-4m0 0v4"/></svg>森</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 21h20M4 21V4l10-2v19m0-13h6v13M8 7h2m-2 4h2m-2 4h2"/></svg>大都会</button></nav>
+<button id="vr"><svg viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 4v7q0 4-5 2l-4-3h-2l-4 3q-5 2-5-2V9q0-4 3-4Z"/><circle cx="7" cy="11" r="1.5"/><circle cx="17" cy="11" r="1.5"/></svg>VRで体験</button></footer></main>
+<dialog><h2>Meta Quest で体験</h2><p></p><p>VR中はコントローラーのトリガーで森と大都会を切り替えられます。</p><form method="dialog"><button>閉じる</button></form></dialog>
+<script src="three.module.min.js"></script><script src="scene.js"></script><script src="app.js"></script></html>
