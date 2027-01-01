@@ -14,7 +14,7 @@ function resize(){
   renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));renderer.setSize(innerWidth,innerHeight)
 }
 resize();window.addEventListener('resize',resize)
-const worlds=[world(false),world(true)],buttons=[...document.querySelectorAll('nav button')]
+const worlds=[world(false),world(true),null],buttons=[...document.querySelectorAll('nav button')]
 let active=0,yaw=0,pitch=0,drag,px=0,py=0,t=0,eye=1.55
 let distance=0,speed=0,moving=true
 function toggleRide(){
@@ -29,10 +29,19 @@ window.addEventListener('keydown',e=>{
   }
 })
 function choose(index){
+  if(active===2&&index!==2)worlds[2].release()
   distance=speed=0; active=index; yaw=pitch=px=py=t=0
+  if(index===2){
+    worlds[2]??=playroom()
+    worlds[2].reset()
+    pitch=-.21
+    if(!soundChosen&&(audio||navigator.userActivation?.isActive))setSound(true)
+  }
+  if(index!==2&&audio&&!soundChosen)setSound(false)
+  $('#hint').lastChild.textContent=index===2&&!audio?'クリックで効果音・ドラッグで見回す':'ドラッグで見回す'
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
-  $('small').textContent=index?'02　/　CITY':'01　/　FOREST'
-  $('h1').textContent=index?'ネオンの大都会':'木漏れ日の森'
+  $('small').textContent=['01　/　FOREST','02　/　CITY','03　/　PLAYROOM'][index]
+  $('h1').textContent=['木漏れ日の森','ネオンの大都会','おもちゃの部屋'][index]
   tune()
 }
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
@@ -49,15 +58,17 @@ canvas.onpointermove=e=>{
   px=(e.clientX/innerWidth-.5)*.105;py=(.5-e.clientY/innerHeight)*.07
 }
 $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
-let audio,filter,gain,playing=false
+let audio,filter,gain,effects,playing=false,soundChosen=false
 function tune(){
   if(!audio)return
+  effects.gain.setTargetAtTime(playing&&active===2?1:0,audio.currentTime,.012)
   filter.frequency.setTargetAtTime(active?310:1700,audio.currentTime,.3)
-  gain.gain.setTargetAtTime(playing?(active?.32:.095):0,audio.currentTime,.12)
+  gain.gain.setTargetAtTime(playing&&active!==2?(active?.32:.095):0,audio.currentTime,.12)
 }
-$('#sound').onclick=()=>{
+function prepareAudio(){
   if(!audio){
     audio=new AudioContext()
+    effects=audio.createGain();effects.connect(audio.destination)
     const buf=audio.createBuffer(1,audio.sampleRate*6,audio.sampleRate)
     const data=buf.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(.75+.25*sin(i/data.length*pi*4))
@@ -65,23 +76,31 @@ $('#sound').onclick=()=>{
     filter=audio.createBiquadFilter();gain=audio.createGain();gain.gain.value=0
     source.connect(filter).connect(gain).connect(audio.destination);source.start()
   }
-  audio.resume();playing=!playing;tune()
+  audio.resume()
+}
+function setSound(enabled){
+  prepareAudio();playing=enabled;tune()
+  $('#hint').lastChild.textContent='ドラッグで見回す'
   $('#sound').setAttribute('aria-pressed',playing)
   $('#waves').setAttribute('d',playing?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 10 5 5m0-5-5 5')
 }
+$('#sound').onclick=()=>{soundChosen=true;setSound(!playing)}
 for(let i=0;i<2;i++){
   const controller=renderer.xr.getController(i)
-  controller.addEventListener('selectstart',()=>choose(1-active))
+  controller.addEventListener('selectstart',()=>choose((active+1)%worlds.length))
   controller.addEventListener('squeezestart',toggleRide)
 }
 $('#vr').onclick=async()=>{
   try{
+    prepareAudio()
+    if(active===2&&!soundChosen)setSound(true)
     if(!navigator.xr)throw Error()
     const session=await navigator.xr.requestSession('immersive-vr')
     session.addEventListener('end',()=>{eye=1.55;requestAnimationFrame(resize)})
     camera.position.set(0,0,0);camera.rotation.set(0,0,0)
     await renderer.xr.setSession(session)
     distance=speed=t=0
+    if(active===2)worlds[2].reset()
   }catch(err){
     $('dialog p').textContent=err.name==='NotAllowedError'?'VRの利用を許可して、もう一度お試しください。':'この環境ではVRを開始できません。QuestのブラウザでこのページをHTTPSまたはlocalhostから開いてください。PCではドラッグで360°見回せます。'
     $('dialog').showModal()
@@ -93,13 +112,17 @@ renderer.setAnimationLoop(now=>{
   t+=dt
   speed=T.MathUtils.damp(speed,moving ? (active ? 1.65 : .46) : 0,moving?1.25:6,dt)
   distance=(distance+speed*dt)%(active ? 120 : 36)
-  rig.position.z=-distance
+  rig.position.set(0,1.55,-distance)
+  if(active===2)worlds[2].update(dt,rig,moving)
   if(!renderer.xr.isPresenting){
     camera.rotation.set(pitch,yaw,0,'YXZ')
     camera.position.lerp(new T.Vector3(px,py,0),.08)
   }
   rig.updateMatrixWorld()
+  if(active===2)return worlds[2].render(renderer,camera)
   worlds[active].update(t,eye,distance)
   renderer.render(worlds[active].scene,camera)
 })
 if(location.hash==='#city')choose(1)
+if(location.hash==='#toys')choose(2)
+canvas.addEventListener('pointerdown',()=>{if(active===2&&!audio)setSound(true)})
