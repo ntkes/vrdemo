@@ -63,19 +63,31 @@ function world(city){
   if(city) metropolis()
   else forest()
   finish()
+  if(!city){
+    // Repeat the river beyond the fog. Share static instance buffers across tiles.
+    for(const m of scene.children.slice().filter(o=>o.isInstancedMesh)){
+      for(const offset of [-36,36]){
+        const copy=new T.InstancedMesh(m.geometry,m.material,0)
+        copy.count=m.count;copy.instanceMatrix=m.instanceMatrix;copy.instanceColor=m.instanceColor
+        copy.position.z=offset;scene.add(copy)
+        updates.push((t,eye,d)=>copy.visible=offset>0?d<33:d>3)
+      }
+    }
+    riverLife(scene,updates,sun,sky,rand)
+  }
   const dots=new Float32Array((city?320:600)*3)
   for(let i=0;i<dots.length;i+=3){dots[i]=rand(-7,7);dots[i+1]=rand(0,8);dots[i+2]=rand(-8,6)}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(dots,3))
   const dust=new T.Points(geo,new T.PointsMaterial({map:halo,size:city?.038:.058,color:city?0xaddfff:0xffed87,transparent:true,depthWrite:false,blending:T.AdditiveBlending}))
   scene.add(dust)
-  return {scene,update(t,eye){
-    dust.position.set(.35*sin(t*.38),.36*sin(t*.5),.3*cos(t*.5))
-    updates.forEach(f=>f(t,eye))
+  return {scene,update(t,eye,distance){
+    dust.position.set(.35*sin(t*.38),.36*sin(t*.5),.3*cos(t*.5)-distance)
+    updates.forEach(f=>f(t,eye,distance))
   }}
   function forest(){
-    put('box',0x207f78,0,-.12,0,100,.2,100)
+    mesh(scene,'box',0x207f78,0,-.12,-18,132,.2,148)
     for(let i=0;i<850;i++){
-      const x=rand(-5,5),z=rand(-19,6)
+      const x=rand(-5,5),z=rand(-36,0)
       put('leaf',pick([0x66bfb0,0x308888,0x9fe1ba,0x236564]),x,0,z,rand(.03,.52),.004,rand(.01,.07),0,rand(-.15,.15),0,true)
     }
     const greens=[0x518a28,0x70ae30,0x315f22,0x91bf33,0x277049]
@@ -87,38 +99,34 @@ function world(city){
     }
     for(let side of [-1,1]){
       for(let i=0;i<75;i++){
-        const z=rand(-28,20),x=side*(3.7+rand(-.6,.7))+.75*sin(z*.64)
+        const z=rand(-36,0),x=side*(3.7+rand(-.6,.7))+.46*sin(z*pi/6)
         put('rock',pick(greens),x+side*2,-.38,z,4,rand(.8,1.55),3)
         for(let j=0;j<3;j++){
           const r=rand(.12,.74),xx=x-side*rand(.7,1.85),zz=z+rand(-1,1)
           put('rock',pick([0x3f5654,0x53645d,0x354645]),xx,.02,zz,r,r*.81,r*.8,.1,rand(0,6))
           if(j===0)put('rock',0x64942c,xx,r*.53,zz,r*.87,r*.33,r*.74)
-          if(Math.abs(z)<10)fern(xx,r*.53,zz,rand(.1,.48))
+          if(j<2)fern(xx,r*.53,zz,rand(.1,.48))
         }
       }
     }
-    for(let i=0;i<270;i++){
-      const x=i<2?[-3.1,3.6][i]:pick([-1,1])*rand(3.2,29),z=i<2?-3.8:rand(-34,29)
+    for(let i=0;i<154;i++){
+      const x=i<2?[-3.1,3.6][i]:pick([-1,1])*rand(3.2,19),z=i<2?-3.8:rand(-36,0)
       const r=i<2?.66:rand(.14,.73),h=rand(8,18)
       put('trunk',pick([0x43302a,0x49382b,0x362b27,0x584331]),x,h/2,z,r,h,r,0,0,rand(-.055,.055))
-      if(Math.hypot(x,z)>20)continue
+      if(Math.abs(x)>10)continue
       for(let j=0;j<6;j++){
         const a=j*1.047
         put('trunk',0x392d23,x+r*.95*sin(a),.83,z+r*.95*cos(a),r*.43,2.6,r*.44,-.53,a)
       }
-      for(let j=0;j<7;j++){
+      for(let j=0;j<5;j++){
         const a=rand(0,6.28),y=rand(4.8,10)
         put('trunk',0x463328,x+sin(a),y-.88,z+cos(a),r*.36,3.4,r*.36,.91,a)
         put('rock',pick(greens),x+sin(a)*2,y,z+cos(a)*2,rand(1,3),rand(.7,1.7),2,.2,a)
       }
     }
-    for(let i=0;i<70;i++){
-      const x=rand(-14,14),z=rand(-30,-15)
-      put('trunk',0x31503e,x,7,z,rand(.15,.6),15,.4)
-      put('rock',pick(greens),x,1,z,3,rand(1,3),3)
-    }
-    for(let i=0;i<100;i++){
-      const x=pick([-1,1])*rand(.48,1.8),z=rand(-7,3)
+    riverBanks(put,rand,pick)
+    for(let i=0;i<190;i++){
+      const x=pick([-1,1])*rand(.48,1.8),z=rand(-36,0)
       put('rod',pick(greens),x,.01,z,.14,.014,.14)
       if(i%5===0)for(let j=0;j<7;j++)put('leaf',0xffbace,x+.05*sin(j),.06,z+.05*cos(j),.035,.088,.028,.86,j)
     }
@@ -127,13 +135,10 @@ function world(city){
       put('rock',0x235539,x,.32,z,.55,.58,.52)
       fern(x,.76,z,rand(.18,.52))
     }
-    glow(scene,4,5,-12,17,0xffda71,.85)
-    for(let i=0;i<18;i++){
-      const shaft=mesh(scene,'rod',0xfff7ad,rand(-4,4),5,rand(-12,-4),rand(.04,.42),15,.12,true)
-      shaft.rotation.z=-.46;Object.assign(shaft.material,{transparent:true,opacity:rand(.023,.073),depthWrite:false,blending:T.AdditiveBlending})
-    }
-    butterfly(scene,updates,1)
-    butterfly(scene,updates,.45)
+    const companions=group(scene)
+    updates.push((t,eye,d)=>companions.position.z=-d)
+    butterfly(companions,updates,1)
+    butterfly(companions,updates,.45)
   }
 
   function metropolis(){
@@ -236,7 +241,10 @@ function butterfly(scene,updates,size){
   g.scale.setScalar(size)
   updates.push((t,eye)=>{
     const f=t*.73
+    const away=T.MathUtils.smoothstep(.5-.5*cos(t*.31),.25,.87)
     g.position.set(big?.32*sin(f+.36):-.69+.22*cos(t),eye+(big?.092*sin(t*1.7)+.016:.16+.22*sin(t)),big?-.59-1.55*Math.pow(.5-.5*cos(f),2):-1.68+.51*sin(t))
+    g.position.x+=away*(big?1.35:-.73)
+    g.position.z-=away*1.5
     g.rotation.set(-.48+.2*sin(t),-.42*cos(f),-.33+.4*sin(f))
     wings[0].rotation.y=.47+.57*sin(t*12*size)
     wings[1].rotation.y=-wings[0].rotation.y

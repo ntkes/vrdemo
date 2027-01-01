@@ -16,8 +16,21 @@ function resize(){
 resize();window.addEventListener('resize',resize)
 const worlds=[world(false),world(true)],buttons=[...document.querySelectorAll('nav button')]
 let active=0,yaw=0,pitch=0,drag,px=0,py=0,t=0,eye=1.55
+let distance=0,speed=0,moving=true
+function toggleRide(){
+  if(active)return
+  moving=!moving
+  $('#ride').textContent=moving?'Ⅱ　自動移動':'▶　移動再開'
+  $('#ride').title=moving?'自動移動を停止':'自動移動を再開'
+}
+$('#ride').onclick=toggleRide
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!e.repeat&&!e.target.closest('button,dialog')){
+    e.preventDefault();toggleRide()
+  }
+})
 function choose(index){
-  active=index; yaw=pitch=px=py=t=0
+  distance=speed=0; $('#ride').hidden=!!index; active=index; yaw=pitch=px=py=t=0
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
   $('small').textContent=index?'02　/　CITY':'01　/　FOREST'
   $('h1').textContent=index?'黄昏の大都会':'木漏れ日の森'
@@ -57,7 +70,11 @@ $('#sound').onclick=()=>{
   $('#sound').setAttribute('aria-pressed',playing)
   $('#waves').setAttribute('d',playing?'M16 8q4 4 0 8m3-11q7 7 0 14':'m16 10 5 5m0-5-5 5')
 }
-for(let i=0;i<2;i++)renderer.xr.getController(i).addEventListener('selectstart',()=>choose(1-active))
+for(let i=0;i<2;i++){
+  const controller=renderer.xr.getController(i)
+  controller.addEventListener('selectstart',()=>choose(1-active))
+  controller.addEventListener('squeezestart',toggleRide)
+}
 $('#vr').onclick=async()=>{
   try{
     if(!navigator.xr)throw Error()
@@ -65,6 +82,7 @@ $('#vr').onclick=async()=>{
     session.addEventListener('end',()=>{eye=1.55;requestAnimationFrame(resize)})
     camera.position.set(0,0,0);camera.rotation.set(0,0,0)
     await renderer.xr.setSession(session)
+    distance=speed=t=0
   }catch(err){
     $('dialog p').textContent=err.name==='NotAllowedError'?'VRの利用を許可して、もう一度お試しください。':'この環境ではVRを開始できません。QuestのブラウザでこのページをHTTPSまたはlocalhostから開いてください。PCではドラッグで360°見回せます。'
     $('dialog').showModal()
@@ -72,13 +90,17 @@ $('#vr').onclick=async()=>{
 }
 let last
 renderer.setAnimationLoop(now=>{
-  t+=Math.min(.05,(now-(last??now))/1000);last=now
+  const dt=Math.min(.05,Math.max(0,(now-(last??now))/1000));last=now
+  t+=dt
+  speed=T.MathUtils.damp(speed,!active&&moving?.46:0,moving?1.25:6,dt)
+  distance=(distance+speed*dt)%36
+  rig.position.z=-distance
   if(!renderer.xr.isPresenting){
     camera.rotation.set(pitch,yaw,0,'YXZ')
     camera.position.lerp(new T.Vector3(px,py,0),.08)
   }
   rig.updateMatrixWorld()
-  worlds[active].update(t,eye)
+  worlds[active].update(t,eye,distance)
   renderer.render(worlds[active].scene,camera)
 })
 if(location.hash==='#city')choose(1)
