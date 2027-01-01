@@ -1,7 +1,7 @@
 const http=require('node:http')
 const fs=require('node:fs')
 const path=require('node:path')
-const files=new Map([['/','index.html'],...['index.html','three.module.min.js','app.js','scene.js','river.js','city.js','toys.js','THREE-LICENSE.txt'].map(name=>['/'+name,name])])
+const files=new Map([['/','index.html'],...['index.html','three.module.min.js','app.js','scene.js','river.js','city.js','toys.js','shark.js','THREE-LICENSE.txt'].map(name=>['/'+name,name])])
 http.createServer((req,res)=>{
   const name=files.get(req.url.split('?')[0])
   if(!name)return res.writeHead(404).end()

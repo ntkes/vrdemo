@@ -14,10 +14,11 @@ function resize(){
   renderer.setPixelRatio(Math.min(1.65,devicePixelRatio));renderer.setSize(innerWidth,innerHeight)
 }
 resize();window.addEventListener('resize',resize)
-const worlds=[world(false),world(true),null],buttons=[...document.querySelectorAll('nav button')]
+const worlds=[world(false),world(true),null,null],buttons=[...document.querySelectorAll('nav button')]
 let active=0,yaw=0,pitch=0,drag,px=0,py=0,t=0,eye=1.55
 let distance=0,speed=0,moving=true
 function toggleRide(){
+  if(active===3){t=0;return}
   moving=!moving
   $('#ride').textContent=moving?'Ⅱ　自動移動':'▶　移動再開'
   $('#ride').title=moving?'自動移動を停止':'自動移動を再開'
@@ -31,17 +32,23 @@ window.addEventListener('keydown',e=>{
 function choose(index){
   if(active===2&&index!==2)worlds[2].release()
   distance=speed=0; active=index; yaw=pitch=px=py=t=0
+  $('#ride').textContent=index===3?'↻　もう一度':moving?'Ⅱ　自動移動':'▶　移動再開'
+  $('#ride').title=index===3?'サメの演出を再生':moving?'自動移動を停止':'自動移動を再開'
+  if(index===3){
+    worlds[3]??=sharkPlaza()
+    pitch=.13
+  }
   if(index===2){
     worlds[2]??=playroom()
     worlds[2].reset()
     pitch=-.21
-    if(!soundChosen&&(audio||navigator.userActivation?.isActive))setSound(true)
   }
-  if(index!==2&&audio&&!soundChosen)setSound(false)
-  $('#hint').lastChild.textContent=index===2&&!audio?'クリックで効果音・ドラッグで見回す':'ドラッグで見回す'
+  if(index>=2&&!soundChosen&&(audio||navigator.userActivation?.isActive))setSound(true)
+  if(index<2&&audio&&!soundChosen)setSound(false)
+  $('#hint').lastChild.textContent=index>=2&&!audio?'クリックで効果音・ドラッグで見回す':'ドラッグで見回す'
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
-  $('small').textContent=['01　/　FOREST','02　/　CITY','03　/　PLAYROOM'][index]
-  $('h1').textContent=['木漏れ日の森','ネオンの大都会','おもちゃの部屋'][index]
+  $('small').textContent=['01　/　FOREST','02　/　CITY','03　/　PLAYROOM','04　/　SHARK'][index]
+  $('h1').textContent=['木漏れ日の森','ネオンの大都会','おもちゃの部屋','深海の襲来'][index]
   tune()
 }
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
@@ -61,9 +68,9 @@ $('#full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docu
 let audio,filter,gain,effects,playing=false,soundChosen=false
 function tune(){
   if(!audio)return
-  effects.gain.setTargetAtTime(playing&&active===2?1:0,audio.currentTime,.012)
+  effects.gain.setTargetAtTime(playing&&active>=2?1:0,audio.currentTime,.012)
   filter.frequency.setTargetAtTime(active?310:1700,audio.currentTime,.3)
-  gain.gain.setTargetAtTime(playing&&active!==2?(active?.32:.095):0,audio.currentTime,.12)
+  gain.gain.setTargetAtTime(playing&&active<2?(active?.32:.095):0,audio.currentTime,.12)
 }
 function prepareAudio(){
   if(!audio){
@@ -93,7 +100,7 @@ for(let i=0;i<2;i++){
 $('#vr').onclick=async()=>{
   try{
     prepareAudio()
-    if(active===2&&!soundChosen)setSound(true)
+    if(active>=2&&!soundChosen)setSound(true)
     if(!navigator.xr)throw Error()
     const session=await navigator.xr.requestSession('immersive-vr')
     session.addEventListener('end',()=>{eye=1.55;requestAnimationFrame(resize)})
@@ -112,7 +119,7 @@ renderer.setAnimationLoop(now=>{
   t+=dt
   speed=T.MathUtils.damp(speed,moving ? (active ? 1.65 : .46) : 0,moving?1.25:6,dt)
   distance=(distance+speed*dt)%(active ? 120 : 36)
-  rig.position.set(0,1.55,-distance)
+  rig.position.set(0,1.55,active===3?0:-distance)
   if(active===2)worlds[2].update(dt,rig,moving)
   if(!renderer.xr.isPresenting){
     camera.rotation.set(pitch,yaw,0,'YXZ')
@@ -123,6 +130,7 @@ renderer.setAnimationLoop(now=>{
   worlds[active].update(t,eye,distance)
   renderer.render(worlds[active].scene,camera)
 })
+if(location.hash==='#shark')choose(3)
 if(location.hash==='#city')choose(1)
 if(location.hash==='#toys')choose(2)
-canvas.addEventListener('pointerdown',()=>{if(active===2&&!audio)setSound(true)})
+canvas.addEventListener('pointerdown',()=>{if(active>=2&&!audio)setSound(true)})
