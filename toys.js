@@ -54,7 +54,7 @@ function toySound(type,x,strength=1){
   if(!playing||active!==2||!audio)return
   const [from,to,length,level,wave]={
     bounce:[265,73,.145,.16,'sine'],clack:[790,194,.065,.07,'triangle'],
-    whirr:[82,132,1.18,.032,'sawtooth'],chirp:[570,1170,.18,.048,'sine']
+    whirr:[61,192,1.62,.065,'sawtooth'],chirp:[570,1170,.18,.048,'sine']
   }[type]
   const t=audio.currentTime,osc=audio.createOscillator(),env=audio.createGain(),pan=audio.createStereoPanner()
   const detune=.94+.12*Math.random()
@@ -62,7 +62,7 @@ function toySound(type,x,strength=1){
   osc.frequency.exponentialRampToValueAtTime(to*detune,t+length*.68)
   if(type==='whirr')osc.frequency.exponentialRampToValueAtTime(54,t+length)
   env.gain.setValueAtTime(.0001,t)
-  env.gain.exponentialRampToValueAtTime(level*strength,t+(type==='whirr'?.48:.009))
+  env.gain.exponentialRampToValueAtTime(level*strength,t+(type==='whirr'?.86:.009))
   env.gain.exponentialRampToValueAtTime(.0001,t+length)
   pan.pan.value=T.MathUtils.clamp(x,-1,1)
   if(type==='whirr')pan.pan.linearRampToValueAtTime(-pan.pan.value,t+length)
@@ -253,13 +253,34 @@ function playroom(){
   const ballShadow=shade(0,0,.294,.21)
   const random=(a,b)=>a+Math.random()*(b-a)
   const pos=new T.Vector3(),start=new T.Vector3(),end=new T.Vector3()
-  let travel,wait,span,flight,side,height,reach,flightLength,buzzed
-  let hop,vy,vx,bounces,steps,stepTime,direction,rest
+  let travel,wait,span,clock,side,passTime,cycle,bank,ballSide,leap,botJump
+  let steps,stepTime,direction,rest,walkX
+  const path=new T.CatmullRomCurve3([])
+  const tangent=new T.Vector3()
+  function planPass(first){
+    clock=0
+    side=first?1:Math.random()<.5?-1:1
+    bank=first?.26:random(.12,.49)
+    passTime=first?1.48:random(1.3,2.18)
+    cycle=passTime+random(5.85,7.8)
+    ballSide=Math.random()<.5?1:-1
+    leap=passTime+random(1.55,2.05)
+    botJump=leap+random(2.05,2.54)
+    // Use room coordinates for the return loop and rig-relative points for the flyby.
+    path.points=Array.from({length:10},()=>new T.Vector3())
+    const p=path.points
+    p[0].set(0,1.62,-2.72)
+    p[1].set(-side*.39,1.04,-1.72)
+    p[6].set(side*1.18,1.76,1.55)
+    p[7].set(side*2.54,2.33,.54)
+    p[8].set(side*1.95,2.18,-2.21)
+    p[9].copy(p[0])
+  }
   function reset(){
     pos.set(0,.61,.32);travel=0;wait=2;span=0
-    flight=.432;side=-1;height=.74;reach=.85;flightLength=5;buzzed=false
-    ball.position.set(.27,.116,-.72);hop=.5;steps=0;stepTime=0;rest=.79
-    bot.position.set(-.12,0,-1.256)
+    planPass(true)
+    ball.position.set(.27,.116,-.72);steps=0;stepTime=0;rest=.79
+    walkX=-.12;bot.position.set(walkX,0,-1.256)
   }
   function update(dt,rig,moving){
     if(moving){
@@ -275,40 +296,57 @@ function playroom(){
       }
     }
     rig.position.copy(pos)
-    flight+=dt/flightLength
-    if(flight>1){
-      side=Math.random()<.65?-side:side;flight=-random(.04,.48)
-      height=random(.69,1.05);reach=random(.62,.86);flightLength=random(3.6,6.7);buzzed=false
-    }
-    plane.visible=planeShadow.visible=flight>=0
-    const u=2*Math.max(flight,0)-1
-    plane.position.set(side*2.52*u,height+.87*u*u+.092*sin(u*6),-reach-1.55*u*u)
-    plane.rotation.set(-.16*cos(u*6)-u*.38,Math.atan2(side*2.52,-3.1*u),.39*sin(u*4),'YXZ')
-    blade.rotation.z+=dt*35
+    clock+=dt
+    if(clock>=cycle)planPass(false)
+    const phase=clock-passTime
+    const crossed=time=>clock>=time&&clock-dt<time
+    const ease=(v,a,b)=>T.MathUtils.smootherstep(v,a,b)
+    const p=path.points
+    p[2].set(pos.x-side*.17,pos.y+.04,pos.z-1.23)
+    p[3].set(pos.x+side*.035,pos.y-.036,pos.z-.83)
+    p[4].set(pos.x+side*.19,pos.y+.18,pos.z-.62)
+    p[5].set(pos.x+side*.63,pos.y+.79,pos.z+.12)
+    // Accelerate toward the viewer, linger for a beat, then peel away overhead.
+    const key=phase<0?3*clock/passTime:
+      phase<.38?3+phase/.38:phase<1.18?4+2*(phase-.38)/.8:
+      6+3*(phase-1.18)/(cycle-passTime-1.18)
+    path.getPoint(key/9,plane.position)
+    path.getTangent(key/9,tangent)
+    const rush=ease(phase,-1.1,-.04)*(1-ease(phase,.18,1.22))
+    plane.scale.setScalar(1+rush*.71)
+    const lift=ease(phase,.03,.69)
+    const turn=ease(key,0,.6)*(1-ease(key,8.4,9))
+    plane.rotation.set(-Math.asin(tangent.y)*(1-rush*(1-lift))*turn,Math.atan2(tangent.x,tangent.z)*(1-.77*rush*(1-lift))*turn,
+      side*turn*(bank*cos(phase*3)+.78*lift*(1-ease(phase,.79,1.8))),'YXZ')
+    blade.rotation.z+=dt*(26+23*rush)
     planeShadow.position.set(plane.position.x,.016,plane.position.z)
-    if(!buzzed&&flight>.36){toySound('whirr',-side);buzzed=true}
-    hop-=dt
-    if(hop<=0){
-      if(hop+dt>0){vy=random(2.22,3.84);vx=(ball.position.x>0?-1:1)*random(.29,.55);bounces=0}
-      vy-=9.81*dt;ball.position.y+=vy*dt;ball.position.x+=vx*dt
-      if(Math.abs(ball.position.x)>.29)vx=-Math.sign(ball.position.x)*Math.abs(vx)
-      ball.rotation.z-=dt*vx*9
-      if(ball.position.y<.116&&vy<0){
-        ball.position.y=.116;toySound('bounce',ball.position.x,Math.min(1,-vy*.29))
-        vy=-vy*.59;vx*=.8
-        if(++bounces>=4){hop=random(.8,4.5);vy=0}
-      }
-    }
-    ballShadow.position.x=ball.position.x;ballShadow.position.z=ball.position.z
+    planeShadow.scale.set(.78+rush*.64,.42+rush*.3,1)
+    if(crossed(passTime-.72))toySound('whirr',-side)
+
+    // A giant elastic bounce stops short of the lens and ricochets back to the rug.
+    const u=(clock-leap)/1.36
+    const arc=Math.max(0,1-(2*u-1)**2)
+    const swell=arc*arc
+    const recoil=Math.max(0,u-1)
+    const after=recoil<.44?.32*sin(pi*recoil/.44):recoil<.65?.105*sin(pi*(recoil-.44)/.21):0
+    const squash=.21*Math.exp(-Math.pow((u-1)*27,2))
+    const scale=1+1.62*swell
+    ball.scale.set(scale+squash,scale-squash,scale+squash)
+    ball.position.set(.27*(1-arc)+arc*(pos.x+ballSide*(u-.5)*1.1),
+      .116+arc*(pos.y-.145)+after,-.72+swell*(pos.z+.155))
+    ball.rotation.x-=dt*(1+arc*13);ball.rotation.z+=dt*ballSide*arc*6
+    ballShadow.position.set(ball.position.x,.016,ball.position.z)
+    ballShadow.scale.set(.294+.38*swell,.21+.23*swell,1)
+    for(const f of [0,1,1.44,1.65])if(crossed(leap+1.36*f))toySound('bounce',ball.position.x,f>1?.46:1.35)
     rest-=dt
     if(rest<=0&&steps===0){
-      direction=bot.position.x>0?-1:1
+      direction=walkX>0?-1:1
       steps=Math.floor(random(3,8));stepTime=0
       toySound('chirp',bot.position.x)
     }
     if(steps){
       stepTime+=dt*3.8
-      bot.rotation.y=direction*.66;bot.position.x+=direction*.215*dt
+      bot.rotation.y=direction*.66;walkX+=direction*.215*dt
       bot.rotation.z=.106*sin(stepTime*pi)*(steps%2?1:-1)
       for(let i=0;i<2;i++){
         legs[i].position.y=.075+(steps%2===i?.036:0)*sin(stepTime*pi)
@@ -319,6 +357,15 @@ function playroom(){
         if(!steps){rest=random(1.2,4.5);bot.rotation.y=bot.rotation.z=0}
       }
     }
+    // The robot springs forward for a close look, independently of its walking gait.
+    const peek=ease(clock,botJump,botJump+.49)*(1-ease(clock,botJump+.91,botJump+1.55))
+    if(crossed(botJump))toySound('chirp',bot.position.x)
+    if(crossed(botJump+1.55))toySound('clack',bot.position.x)
+    bot.position.x=T.MathUtils.lerp(walkX,pos.x-.084*ballSide,peek)
+    bot.scale.setScalar(1+peek*.8)
+    bot.position.z=-1.256+peek*(pos.z+.676)
+    bot.position.y=peek*Math.max(0,pos.y-.66)+.15*sin(peek*pi)
+    bot.rotation.y*=1-peek
     botShadow.position.set(bot.position.x,.016,bot.position.z)
   }
   return {scene,reset,update,release:focus.release,render:(renderer,camera)=>focus(renderer,camera,scene)}
