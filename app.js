@@ -18,7 +18,6 @@ const worlds=[world(false),world(true)],buttons=[...document.querySelectorAll('n
 let active=0,yaw=0,pitch=0,drag,px=0,py=0,t=0,eye=1.55
 let distance=0,speed=0,moving=true
 function toggleRide(){
-  if(active)return
   moving=!moving
   $('#ride').textContent=moving?'Ⅱ　自動移動':'▶　移動再開'
   $('#ride').title=moving?'自動移動を停止':'自動移動を再開'
@@ -30,10 +29,10 @@ window.addEventListener('keydown',e=>{
   }
 })
 function choose(index){
-  distance=speed=0; $('#ride').hidden=!!index; active=index; yaw=pitch=px=py=t=0
+  distance=speed=0; active=index; yaw=pitch=px=py=t=0
   buttons.forEach((b,i)=>b.setAttribute('aria-pressed',i===index))
   $('small').textContent=index?'02　/　CITY':'01　/　FOREST'
-  $('h1').textContent=index?'黄昏の大都会':'木漏れ日の森'
+  $('h1').textContent=index?'ネオンの大都会':'木漏れ日の森'
   tune()
 }
 buttons.forEach((b,i)=>b.onclick=()=>choose(i))
@@ -92,8 +91,8 @@ let last
 renderer.setAnimationLoop(now=>{
   const dt=Math.min(.05,Math.max(0,(now-(last??now))/1000));last=now
   t+=dt
-  speed=T.MathUtils.damp(speed,!active&&moving?.46:0,moving?1.25:6,dt)
-  distance=(distance+speed*dt)%36
+  speed=T.MathUtils.damp(speed,moving ? (active ? 1.65 : .46) : 0,moving?1.25:6,dt)
+  distance=(distance+speed*dt)%(active ? 120 : 36)
   rig.position.z=-distance
   if(!renderer.xr.isPresenting){
     camera.rotation.set(pitch,yaw,0,'YXZ')

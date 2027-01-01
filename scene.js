@@ -142,54 +142,7 @@ function world(city){
   }
 
   function metropolis(){
-    const lights=[0x76efff,0xfc559a,0xffbd71,0xaf89ff]
-    const moon=mesh(scene,'ball',0xffda9f,-8,47,-145,13,13,13,true)
-    moon.material.fog=false
-    glow(scene,-8,47,-145,72,0xff9362)
-    for(let i=-12;i<=12;i++){
-      const y=8+7*sin(i*7.4)
-      put('box',0x413058,i*4,y-29,-108,3.8,58,4)
-      put('box',0xff7799,i*4,y,-108,3.8,.25,4,0,0,0,true)
-    }
-    for(let i=0;i<380;i++){
-      const x=rand(-98,98),z=rand(-98,98)
-      if(Math.abs(x)<8||Math.abs(z)<7)continue
-      const w=rand(3,8),y=rand(-19,Math.min(42,Math.hypot(x,z)*.6)),c=pick(lights)
-      put('box',pick([0x121831,0x202340,0x131035,0x243055]),x,y/2-21,z,w,y+42,w)
-      put('box',c,x,y,z,w+.08,.17,w+.08,0,0,0,true)
-      if(i%3===0){
-        put('box',c,x-Math.sign(x)*w*.5,y/2-18,z-Math.sign(z)*w*.5,.085,y+36,.085,0,0,0,true)
-        glow(scene,x,y+.15,z,4,c,.56)
-      }
-      if(i%4===0){
-        put('rod',0x303249,x,y+2,z,.08,4,.08)
-        put('ball',0xff354a,x,y+4,z,.18,.18,.18,0,0,0,true)
-      }
-      const step=Math.hypot(x,z)<48?1.2:3.5
-      for(let k=y-1;k>-39;k-=step){
-        for(let j of [-1,0,1]){
-          if(rand()<.48)put('box',rand()>.6?c:0xfbe4b8,x+j*w*.29,k,z-Math.sign(z)*w*.501,w*.21,.36,.05,0,0,0,true)
-          if(rand()<.42)put('box',rand()>.6?c:0x84bcee,x-Math.sign(x)*w*.501,k,z+j*w*.29,.05,.35,w*.22,0,0,0,true)
-        }
-      }
-    }
-    put('box',0x111931,0,-42,0,220,1,220)
-    for(let i=-3;i<=3;i++){
-      put('box',0xffbd61,i*1.65,-41.4,0,.08,.03,200,0,0,0,true)
-      put('box',0xffbd61,0,-41.4,i*1.65,200,.03,.08,0,0,0,true)
-    }
-    put('box',0x192239,0,-1,0,8,2,6)
-    for(let i=0;i<4;i++){
-      const a=i*pi/2,len=i%2?3:4,r=i%2?4:3
-      for(let j=-len;j<=len;j++)put('rod',0x13203a,r*sin(a)+j*cos(a),.48,r*cos(a)-j*sin(a),.045,.96,.045)
-      for(let y of [.12,.94,1])put('box',y===.94?0x62ecff:0x243053,r*sin(a),y,r*cos(a),len*2,.058,.1,0,a,0,true)
-    }
-    for(let i=0;i<38;i++){
-      const car=group(scene,rand(-4,4),rand(-39,-8),0),dir=Math.sign(car.position.x)
-      mesh(car,'box',0x293557,0,0,0,.86,.5,2)
-      mesh(car,'box',dir>0?0xbaffff:0xff3555,0,.24,0,.79,.12,1.85,true)
-      updates.push(t=>car.position.z=dir*((i*23+t*11)%130-65))
-    }
+    neonCity(scene,updates,rand,pick)
     const drone=group(scene),props=[]
     mesh(drone,'ball',0xe4ecff,0,0,0,.128,.085,.095)
     mesh(drone,'ball',0x070e23,0,0,.046,.112,.063,.074)
@@ -204,8 +157,9 @@ function world(city){
         props.push(mesh(motor,'leaf',0x8196bb,0,.05,0,.086,.006,.014))
       }
     }
-    updates.push((t,eye)=>{
-      drone.position.set(.38*sin(t*.82+.35),eye+.11*sin(2*t),-.82-4*Math.pow(.5-.5*cos(.68*t),2))
+    updates.push((t,eye,d)=>{
+      const away=.5-.5*cos(.46*t)
+      drone.position.set(.33*sin(t*.82+.35)+away*.56,eye+.11*sin(2*t)+away*.4,-d-.88-3.6*away)
       drone.rotation.set(.08*sin(t),-.4*sin(t*.82),.14*cos(t*.82))
       props.forEach(p=>p.rotation.y=t*39)
     })
